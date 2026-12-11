@@ -1,4 +1,4 @@
-"""Small SQLite store for users who explicitly opt in with /start."""
+"""SQLite storage for opted-in users and bot settings."""
 import os
 import sqlite3
 from pathlib import Path
@@ -12,6 +12,12 @@ def connect():
             chat_id INTEGER PRIMARY KEY,
             display_name TEXT NOT NULL,
             subscribed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )"""
+    )
+    connection.execute(
+        """CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
         )"""
     )
     return connection
@@ -40,3 +46,20 @@ def get_subscribers() -> list[int]:
         return [row[0] for row in db.execute(
             "SELECT chat_id FROM subscribers ORDER BY subscribed_at"
         ).fetchall()]
+
+def subscriber_count() -> int:
+    with connect() as db:
+        return int(db.execute("SELECT COUNT(*) FROM subscribers").fetchone()[0])
+
+def set_setting(key: str, value: str) -> None:
+    with connect() as db:
+        db.execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+
+def get_setting(key: str, default: str = "") -> str:
+    with connect() as db:
+        row = db.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else default
